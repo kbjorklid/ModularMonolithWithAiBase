@@ -16,21 +16,21 @@ or reference type that wraps the common data type. The aim is to strongly type t
 Example of a `Guid`-valued Entity ID:
 
 ```csharp
-public readonly record struct UserId(Guid Value)
+public readonly record struct CustomerId(Guid Value)
 {
     public static class Codes
     {
-        public const string Empty = "UserId.Empty";
+        public const string Empty = "CustomerId.Empty";
     }
 
-    public static UserId New() => new(Guid.NewGuid());
-    public static Result<UserId> FromGuid(Guid value)
+    public static CustomerId New() => new(Guid.NewGuid());
+    public static Result<CustomerId> FromGuid(Guid value)
     {
         return (value == Guid.Empty)
-            ? new Error(Codes.Empty, "UserId GUID cannot represent an empty value.", ErrorType.Validation)
-            : new UserId(value);
+            ? new Error(Codes.Empty, "CustomerId GUID cannot represent an empty value.", ErrorType.Validation)
+            : new CustomerId(value);
     }
-    public static Result<UserId> FromString(string value)
+    public static Result<CustomerId> FromString(string value)
     {
         try
         {
@@ -41,7 +41,7 @@ public readonly record struct UserId(Guid Value)
             return new Error(Codes.GuidFormat, $"Invalid Guid format: {value}.", ErrorType.Validation);
         }
     }
-    public static implicit operator Guid(UserId userId) => userId.Value;
+    public static implicit operator Guid(CustomerId customerId) => customerId.Value;
     public override string ToString() => Value.ToString();
 }
 ```
@@ -189,44 +189,44 @@ For complex repository queries with multiple optional parameters (filters, sorti
 
 ### Key Implementation Points
 ```csharp
-public readonly record struct UserQueryCriteria
+public readonly record struct CustomerQueryCriteria
 {
-    public static class Codes { public const string EmptyEmailFilter = "UserQueryCriteria.EmptyEmailFilter"; }
-    
+    public static class Codes { public const string EmptyEmailFilter = "CustomerQueryCriteria.EmptyEmailFilter"; }
+
     public string? EmailFilter { get; }
     // ... other properties
-    
-    private UserQueryCriteria(...) { /* assign properties */ }
-    
-    public static UserQueryCriteriaBuilder Builder(PagingParameters pagingParameters) => new(pagingParameters);
-    
-    public class UserQueryCriteriaBuilder
+
+    private CustomerQueryCriteria(...) { /* assign properties */ }
+
+    public static CustomerQueryCriteriaBuilder Builder(PagingParameters pagingParameters) => new(pagingParameters);
+
+    public class CustomerQueryCriteriaBuilder
     {
-        public UserQueryCriteriaBuilder WithEmailFilter(string emailFilter) { _emailFilter = emailFilter; return this; }
-        public UserQueryCriteriaBuilder Descending() { _ascending = false; return this; }
-        public Result<UserQueryCriteria> Build() => Create(_pagingParameters, _emailFilter, ...);
+        public CustomerQueryCriteriaBuilder WithEmailFilter(string emailFilter) { _emailFilter = emailFilter; return this; }
+        public CustomerQueryCriteriaBuilder Descending() { _ascending = false; return this; }
+        public Result<CustomerQueryCriteria> Build() => Create(_pagingParameters, _emailFilter, ...);
     }
-    
-    private static Result<UserQueryCriteria> Create(...) 
+
+    private static Result<CustomerQueryCriteria> Create(...)
     {
         // Validation logic with Result pattern
         if (emailFilter is not null && string.IsNullOrWhiteSpace(emailFilter))
             return new Error(Codes.EmptyEmailFilter, "...", ErrorType.Validation);
-        return new UserQueryCriteria(...);
+        return new CustomerQueryCriteria(...);
     }
 }
 ```
 
 ### Repository Usage
 ```csharp
-public interface IUserRepository
+public interface ICustomerRepository
 {
-    Task<PagedResult<User>> FindUsersAsync(UserQueryCriteria criteria, CancellationToken cancellationToken = default);
+    Task<PagedResult<Customer>> FindCustomersAsync(CustomerQueryCriteria criteria, CancellationToken cancellationToken = default);
 }
 
 // Usage
-var criteriaResult = UserQueryCriteria.Builder(pagingParams)
-    .WithEmailFilter("@company.com").WithSortBy(UsersSortBy.Email).Descending().Build();
+var criteriaResult = CustomerQueryCriteria.Builder(pagingParams)
+    .WithEmailFilter("@company.com").WithSortBy(CustomersSortBy.Email).Descending().Build();
 ```
 
 ### When to Use
@@ -236,14 +236,14 @@ Multiple optional parameters (3+), complex validation, reusable across repositor
 
 ## Module vs Class Naming
 
-- **Modules (directories and projects)** MUST use **plural** names (e.g., `Users`, `ToDoLists`)
-- **Classes** MUST use **singular** names (e.g., `UserController`, `UserRepository`, `ToDoListService`)
+- **Modules (directories and projects)** MUST use **plural** names (e.g., `Customers`, `Orders`)
+- **Classes** MUST use **singular** names (e.g., `CustomerController`, `CustomerRepository`, `OrderService`)
 
 **Examples:**
-- Module: `Users` directory with `Users.Domain.csproj`
-- Classes: `UserController`, `UserRepository`, `UserService`
-- Module: `ToDoLists` directory with `ToDoLists.Application.csproj`
-- Classes: `ToDoListController`, `ToDoListRepository`, `ToDoListService`
+- Module: `Customers` directory with `Customers.Domain.csproj`
+- Classes: `CustomerController`, `CustomerRepository`, `CustomerService`
+- Module: `Orders` directory with `Orders.Application.csproj`
+- Classes: `OrderController`, `OrderRepository`, `OrderService`
 
 ## Class Naming Conventions
 
@@ -258,8 +258,8 @@ Multiple optional parameters (3+), complex validation, reusable across repositor
 - Domain Services MUST end with `Service` suffix.
 - Repository interfaces MUST end with `Repository` suffix.
 - Repository implementations MUST end with `Repository` suffix.
-- Port interfaces MUST start with `I` prefix and end with `Port` suffix (e.g., `IEmailSenderPort`, `IToDoListDataPort`).
-- Adapter implementations (that implement Port interfaces) MUST end with `Adapter` suffix (e.g., `SendGridAdapter`, `ToDoListDataAdapter`).
+- Port interfaces MUST start with `I` prefix and end with `Port` suffix (e.g., `IEmailSenderPort`, `IOrderDataPort`).
+- Adapter implementations (that implement Port interfaces) MUST end with `Adapter` suffix (e.g., `SendGridAdapter`, `OrderDataAdapter`).
 - .cs file names should be same as the type defined within them (e.g. `UserRegisteredEvent` -> `UserRegisteredEvent.cs`)
 
 # Inheritance Conventions
@@ -283,24 +283,24 @@ Contract types in `*.Contracts` projects MUST use `{get; init;}` properties inst
 
 ```csharp
 // ✅ Good - Self-documenting with property names
-public sealed record RemoveToDoCommand
+public sealed record RemoveItemCommand
 {
-    public required string ToDoListId { get; init; }
-    public required string ToDoId { get; init; }
-    public required string UserId { get; init; }
+    public required string OrderId { get; init; }
+    public required string ItemId { get; init; }
+    public required string CustomerId { get; init; }
 }
 
 // Usage
-var command = new RemoveToDoCommand
+var command = new RemoveItemCommand
 {
-    ToDoListId = listId,
-    ToDoId = todoId, 
-    UserId = userId
+    OrderId = orderId,
+    ItemId = itemId,
+    CustomerId = customerId
 };
 
 // ❌ Avoid - Parameter order confusion
-public sealed record RemoveToDoCommand(string ToDoListId, string ToDoId, string UserId);
-var command = new RemoveToDoCommand(listId, todoId, userId); // Easy to mix up parameters
+public sealed record RemoveItemCommand(string OrderId, string ItemId, string CustomerId);
+var command = new RemoveItemCommand(orderId, itemId, customerId); // Easy to mix up parameters
 ```
 
 ### Result Types
@@ -310,11 +310,11 @@ var command = new RemoveToDoCommand(listId, todoId, userId); // Easy to mix up p
 
 ```csharp
 // ✅ Good - Result type without required
-public sealed record AddUserResult
+public sealed record AddCustomerResult
 {
-    public Guid UserId { get; init; }
+    public Guid CustomerId { get; init; }
     public string Email { get; init; } = string.Empty;
-    public string UserName { get; init; } = string.Empty; 
+    public string Name { get; init; } = string.Empty;
     public DateTime CreatedAt { get; init; }
 }
 ```

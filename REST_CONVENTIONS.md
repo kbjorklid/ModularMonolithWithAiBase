@@ -12,20 +12,21 @@
 
 ### Filtering
 
-`GET /api/v1/users?status=active`
+`GET /api/v1/products?status=active`
+`GET /api/v1/orders?customerId=123`
 
 ### Sorting
 
-Descending:`GET /api/v1/users?sort=-createdAt`
-Ascending: `GET /api/v1/users?sort=createdAt`
-Multi-field `GET /api/v1/users?sort=createdAt,email`
+Descending:`GET /api/v1/products?sort=-createdAt`
+Ascending: `GET /api/v1/products?sort=createdAt`
+Multi-field `GET /api/v1/products?sort=createdAt,name`
 
 
 ### Pagination
 
 #### Request
 
-`GET /api/v1/users?page=2&limit=100`
+`GET /api/v1/products?page=2&limit=100`
 
 #### Response
 
@@ -43,7 +44,8 @@ Multi-field `GET /api/v1/users?sort=createdAt,email`
 
 ### Field selection
 
-`GET /api/v1/users?fields=id,name,email`
+`GET /api/v1/products?fields=id,name,price`
+`GET /api/v1/customers?fields=id,name,email`
 
 ## Request/Response JSON structures
 
@@ -56,8 +58,8 @@ Avoid returning raw arrays:
 ```json
 [
   {
-    "userName": "john",
-    "email": "john@doe.com" 
+    "name": "Product A",
+    "price": 29.99
   },
   { ... }
 ]
@@ -68,8 +70,8 @@ Good: use an object to wrap the array:
 {
   "data": [
     {
-      "userName": "john",
-      "email": "john@doe.com"
+      "name": "Product A",
+      "price": 29.99
     },
     { ... }
   ]
@@ -79,8 +81,9 @@ Good: use an object to wrap the array:
 Also good: return an object, no need to wrap single objects:
 ```json
 {
-  "userName": "john",
-  "email": "john@doe.com"
+  "name": "Product A",
+  "price": 29.99,
+  "category": "Electronics"
 }
 ```
 

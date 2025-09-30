@@ -35,8 +35,8 @@ Domain and Application may define port interfaces. The Infrastructure layer then
 
 Following the Ports and Adapters (Hexagonal Architecture) pattern:
 
-- **Port interfaces** MUST follow the naming pattern: `I{Purpose}Port` (e.g., `IEmailSenderPort`, `IToDoListDataPort`)
-- **Adapter implementations** MUST follow the naming pattern: `{Technology/Provider}Adapter` (e.g., `SendGridAdapter`, `ToDoListDataAdapter`)
+- **Port interfaces** MUST follow the naming pattern: `I{Purpose}Port` (e.g., `IEmailSenderPort`, `IOrderDataPort`)
+- **Adapter implementations** MUST follow the naming pattern: `{Technology/Provider}Adapter` (e.g., `SendGridAdapter`, `OrderDataAdapter`)
 
 This naming convention makes the architectural intent clear:
 - **Ports** define the interface for external communication (what the application needs)
@@ -215,9 +215,9 @@ When a module needs to reference entities from another module (e.g., `UserId` fr
 
 **Example:**
 ```csharp
-// In ToDoLists.Domain - do NOT import Users.Contracts.UserId
+// In Orders.Domain - do NOT import Customers.Contracts.CustomerId
 // Instead, define locally:
-public sealed record struct UserId(Guid Value);
+public sealed record struct CustomerId(Guid Value);
 ```
 
 This pattern preserves module boundaries while allowing type-safe references to foreign entities.
@@ -232,7 +232,7 @@ Let's trace a generic cross-module workflow:
 
     [HttpPost]
     public async Task<IActionResult> DoSomething([FromBody] SomeRequest request) {
-        var command = new DoSomethingInModuleACommand(request.Data);
+        var command = new ProcessOrderCommand(request.Data);
         await _commandBus.SendAsync(command);
         return Accepted();
     }
@@ -242,28 +242,28 @@ Let's trace a generic cross-module workflow:
     // In ModuleA.Application, which references ModuleB.Contracts
     using ModuleB.Contracts;
 
-    public async Task Handle(DoSomethingInModuleACommand command) {
+    public async Task Handle(ProcessOrderCommand command) {
         // ... logic specific to Module A ...
 
         // Dispatch a query defined in ModuleB's public contract
-        var requiredData = await _queryBus.AskAsync(new GetDataFromModuleBQuery(...));
+        var customerData = await _queryBus.AskAsync(new GetCustomerDataQuery(...));
 
-        // ... use requiredData to complete the logic ...
+        // ... use customerData to complete the logic ...
         await _repository.SaveChangesAsync();
     }
     ```
-4.  **Second Handler (Module B):** A handler in `ModuleB.Application` is registered to handle `GetDataFromModuleBQuery` (which is defined in its own `ModuleB.Contracts` project). It fetches the data and returns the result.
+4.  **Second Handler (Module B):** A handler in `ModuleB.Application` is registered to handle `GetCustomerDataQuery` (which is defined in its own `ModuleB.Contracts` project). It fetches the data and returns the result.
     ```csharp
     // In ModuleB.Application
     using ModuleB.Contracts;
 
-    public async Task<ResultDto> Handle(GetDataFromModuleBQuery query) {
-        var entity = await _repository.GetByIdAsync(query.EntityId);
-        // ResultDto is likely defined in ModuleB.Contracts
-        return new ResultDto { Value = entity.SomeValue };
+    public async Task<CustomerDataDto> Handle(GetCustomerDataQuery query) {
+        var customer = await _repository.GetByIdAsync(query.CustomerId);
+        // CustomerDataDto is likely defined in ModuleB.Contracts
+        return new CustomerDataDto { Name = customer.Name, Status = customer.Status };
     }
     ```
-5.  **Completion:** Control and the `ResultDto` return to the `DoSomethingInModuleACommandHandler`, which can now complete its original task.
+5.  **Completion:** Control and the `CustomerDataDto` return to the `ProcessOrderCommandHandler`, which can now complete its original task.
 
 This sequence allows modules to interact in a controlled way, exposing only their public API (`Contracts`) while hiding their implementation details.
 
@@ -281,21 +281,21 @@ The external REST API must remain stable and independent from internal module ev
 
 ```csharp
 // API-specific DTOs (in controller file or dedicated namespace)
-public sealed record CreateToDoListApiRequest(string UserId, string Title);
-public sealed record CreateToDoListApiResponse(string Id, string UserId, string Title, DateTime CreatedAt);
+public sealed record CreateOrderApiRequest(string CustomerId, string ProductName);
+public sealed record CreateOrderApiResponse(string Id, string CustomerId, string ProductName, DateTime CreatedAt);
 
 [HttpPost]
-public async Task<IActionResult> CreateToDoList([FromBody] CreateToDoListApiRequest request)
+public async Task<IActionResult> CreateOrder([FromBody] CreateOrderApiRequest request)
 {
-    CreateToDoListCommand command = ToCommand(request);
-    Result<CreateToDoListResult> result = await _messageBus.InvokeAsync<Result<CreateToDoListResult>>(command);
-    
+    CreateOrderCommand command = ToCommand(request);
+    Result<CreateOrderResult> result = await _messageBus.InvokeAsync<Result<CreateOrderResult>>(command);
+
     if (result.IsSuccess)
     {
-        CreateToDoListApiResponse response = ToApiResponse(result.Value);
-        return CreatedAtAction(nameof(GetToDoList), new { id = response.Id }, response);
+        CreateOrderApiResponse response = ToApiResponse(result.Value);
+        return CreatedAtAction(nameof(GetOrder), new { id = response.Id }, response);
     }
-    
+
     return HandleError(result.Error);
 }
 
@@ -327,11 +327,11 @@ private IActionResult HandleError(Error error)
 private static string? ExtractFieldFromError(Error error)
 {
     // Extract field information from error code or description if following conventions
-    // e.g., "Email.InvalidFormat" → "email", "UserId.Empty" → "userId"
+    // e.g., "Email.InvalidFormat" → "email", "CustomerId.Empty" → "customerId"
     if (error.Code.Contains('.'))
     {
         var parts = error.Code.Split('.');
-        return parts[0].ToLowerFirst(); // Convert "Email" → "email", "UserId" → "userId"
+        return parts[0].ToLowerFirst(); // Convert "Email" → "email", "CustomerId" → "customerId"
     }
     return null;
 }
@@ -340,17 +340,17 @@ private static string ToLowerFirst(this string str) =>
     string.IsNullOrEmpty(str) ? str : char.ToLowerInvariant(str[0]) + str[1..];
 }
 
-private static CreateToDoListCommand ToCommand(CreateToDoListApiRequest request)
+private static CreateOrderCommand ToCommand(CreateOrderApiRequest request)
 {
-    return new CreateToDoListCommand(request.UserId, request.Title);
+    return new CreateOrderCommand(request.CustomerId, request.ProductName);
 }
 
-private static CreateToDoListApiResponse ToApiResponse(CreateToDoListResult createResult) 
+private static CreateOrderApiResponse ToApiResponse(CreateOrderResult createResult)
 {
-    return new CreateToDoListApiResponse( 
-        createResult.ToDoListId.ToString(),
-        createResult.UserId.ToString(), 
-        createResult.Title,
+    return new CreateOrderApiResponse(
+        createResult.OrderId.ToString(),
+        createResult.CustomerId.ToString(),
+        createResult.ProductName,
         createResult.CreatedAt);
 }
 ```
@@ -366,12 +366,12 @@ private static CreateToDoListApiResponse ToApiResponse(CreateToDoListResult crea
 **When to use mapping methods:**
 ```csharp
 // ✅ Good - Transforms data (Guid to string, property mapping)
-private static ToDoListSummaryApiDto ToApiDto(ToDoListSummaryDto dto)
+private static OrderSummaryApiDto ToApiDto(OrderSummaryDto dto)
 {
-    return new ToDoListSummaryApiDto(
+    return new OrderSummaryApiDto(
         dto.Id.ToString(),        // Transformation: Guid → string
-        dto.Title,
-        dto.TodoCount,
+        dto.ProductName,
+        dto.Quantity,
         dto.CreatedAt,
         dto.UpdatedAt);
 }
@@ -380,13 +380,13 @@ private static ToDoListSummaryApiDto ToApiDto(ToDoListSummaryDto dto)
 **When to avoid mapping methods:**
 ```csharp
 // ❌ Redundant - No transformation, just parameter passing
-private static GetToDoListsQuery ToQuery(string userId, string? sort, int? page, int? limit)
+private static GetOrdersQuery ToQuery(string customerId, string? sort, int? page, int? limit)
 {
-    return new GetToDoListsQuery(userId, page, limit, sort);
+    return new GetOrdersQuery(customerId, page, limit, sort);
 }
 
 // ✅ Better - Direct construction
-var query = new GetToDoListsQuery(userId, page, limit, sort);
+var query = new GetOrdersQuery(customerId, page, limit, sort);
 ```
 
 #### API DTO Mapping Decision Tree
@@ -409,8 +409,8 @@ Does the mapping involve data transformation?
     └─ Simple parameter passing
 
 Examples of transformations requiring mapping methods:
-✅ UserId.Value (Guid) → string
-✅ UserStatus.Active (enum) → "active" (string)  
+✅ CustomerId.Value (Guid) → string
+✅ OrderStatus.Pending (enum) → "pending" (string)  
 ✅ Internal property names → API camelCase
 ✅ Multiple internal objects → single API response
 ✅ Complex validation result → simple error response
@@ -443,31 +443,31 @@ To maintain clean separation of concerns and improve code organization, API stru
 **File Organization:**
 ```
 ApiHost/Controllers/
-├── UserController.cs            // Controller logic only
-├── UserApiStructures.cs         // User-specific API DTOs
-├── ToDoListController.cs        // Controller logic only  
-├── ToDoListApiStructures.cs     // ToDoList-specific API DTOs
-└── CommonApiStructures.cs       // Shared API DTOs (e.g., PaginationApiInfo)
+├── CustomerController.cs            // Controller logic only
+├── CustomerApiStructures.cs         // Customer-specific API DTOs
+├── OrderController.cs               // Controller logic only
+├── OrderApiStructures.cs            // Order-specific API DTOs
+└── CommonApiStructures.cs           // Shared API DTOs (e.g., PaginationApiInfo)
 ```
 
 **Implementation:**
 ```csharp
-// UserApiStructures.cs - Pure API data structures
+// CustomerApiStructures.cs - Pure API data structures
 namespace ApiHost.Controllers;
 
-public sealed record AddUserApiRequest(string Email, string UserName);
-public sealed record AddUserApiResponse(string UserId, string Email, string UserName, DateTime CreatedAt);
-public sealed record GetUsersApiResponse(IReadOnlyList<UserApiDto> Data, PaginationApiInfo Pagination);
+public sealed record AddCustomerApiRequest(string Email, string Name);
+public sealed record AddCustomerApiResponse(string CustomerId, string Email, string Name, DateTime CreatedAt);
+public sealed record GetCustomersApiResponse(IReadOnlyList<CustomerApiDto> Data, PaginationApiInfo Pagination);
 
-// UserController.cs - Pure orchestration logic
+// CustomerController.cs - Pure orchestration logic
 namespace ApiHost.Controllers;
 
 [ApiController]
-[Route("api/v1/users")]
-public class UserController : ControllerBase
+[Route("api/v1/customers")]
+public class CustomerController : ControllerBase
 {
     [HttpPost]
-    public async Task<IActionResult> AddUser([FromBody] AddUserApiRequest request) 
+    public async Task<IActionResult> AddCustomer([FromBody] AddCustomerApiRequest request)
     {
         // Controller focuses solely on HTTP orchestration
     }
@@ -629,20 +629,20 @@ To maintain domain consistency and ensure reliable event publishing across all s
 
 ```csharp
 // ✅ CORRECT: Integration event handler ensuring domain consistency
-public static async Task Handle(UserDeletedIntegrationEvent integrationEvent, ...)
+public static async Task Handle(CustomerDeletedIntegrationEvent integrationEvent, ...)
 {
     // 1. Load aggregates from repository
-    IReadOnlyList<ToDoList> userToDoLists = await repository.GetByUserIdAsync(userId);
-    
-    foreach (ToDoList toDoList in userToDoLists)
+    IReadOnlyList<Order> customerOrders = await repository.GetByCustomerIdAsync(customerId);
+
+    foreach (Order order in customerOrders)
     {
         // 2. Execute domain method (publishes domain events)
-        toDoList.MarkAsDeleted(deletedAt);
-        
+        order.MarkAsDeleted(deletedAt);
+
         // 3. Persist via repository
-        await repository.DeleteAsync(toDoList.Id);
+        await repository.DeleteAsync(order.Id);
     }
-    
+
     await repository.SaveChangesAsync(); // Triggers event publishing
 }
 ```
@@ -651,25 +651,25 @@ public static async Task Handle(UserDeletedIntegrationEvent integrationEvent, ..
 
 ```csharp
 // ❌ WRONG: Bypassing domain aggregates and events
-public static async Task Handle(UserDeletedIntegrationEvent integrationEvent, ...)
+public static async Task Handle(CustomerDeletedIntegrationEvent integrationEvent, ...)
 {
     // This bypasses domain events - creates inconsistent system state
-    int deletedCount = await repository.DeleteByUserIdAsync(userId);
+    int deletedCount = await repository.DeleteByCustomerIdAsync(customerId);
     await repository.SaveChangesAsync(); // No domain events published!
 }
 
 // ❌ WRONG: Direct database modifications
-public static async Task Handle(UserDeletedIntegrationEvent integrationEvent, ...)
+public static async Task Handle(CustomerDeletedIntegrationEvent integrationEvent, ...)
 {
     // This completely bypasses the domain model
-    await dbContext.ToDoLists.Where(tl => tl.UserId == userId).ExecuteDeleteAsync();
+    await dbContext.Orders.Where(o => o.CustomerId == customerId).ExecuteDeleteAsync();
 }
 ```
 
 ### Why This Rule Matters
 
 **Problem:** Inconsistent event publishing creates data integrity issues:
-- Some deletions publish `ToDoListDeletedEvent`, others don't
+- Some deletions publish `OrderDeletedEvent`, others don't
 - Other modules miss cleanup opportunities for orphaned references
 - Audit trails become incomplete
 - Business rules that depend on events fail silently
@@ -705,8 +705,8 @@ When domain events need to be communicated to other modules, they should be conv
 ### Pattern Implementation
 
 **Domain Event to Integration Event Conversion:**
-1. **Domain events** remain internal to the module (e.g., `UserDeletedEvent` in `Users.Domain`)
-2. **Integration events** are defined in the module's Contracts project (e.g., `UserDeletedIntegrationEvent` in `Users.Contracts`)
+1. **Domain events** remain internal to the module (e.g., `CustomerDeletedEvent` in `Customers.Domain`)
+2. **Integration events** are defined in the module's Contracts project (e.g., `CustomerDeletedIntegrationEvent` in `Customers.Contracts`)
 3. **Conversion handlers** in the Application layer transform domain events to integration events
 
 ### File Organization
@@ -716,30 +716,30 @@ Each module should follow a consistent file naming pattern for integration event
 **In `ModuleName.Contracts`:**
 - **`IntegrationEvents.cs`** - Single file containing all integration events for the module
   ```csharp
-  // Users.Contracts/IntegrationEvents.cs
-  namespace Users.Contracts;
-  
-  public record UserDeletedIntegrationEvent(DateTime OccurredOn, string UserId) : IntegrationEvent(OccurredOn);
-  public record UserCreatedIntegrationEvent(DateTime OccurredOn, string UserId, string Email) : IntegrationEvent(OccurredOn);
+  // Customers.Contracts/IntegrationEvents.cs
+  namespace Customers.Contracts;
+
+  public record CustomerDeletedIntegrationEvent(DateTime OccurredOn, string CustomerId) : IntegrationEvent(OccurredOn);
+  public record CustomerCreatedIntegrationEvent(DateTime OccurredOn, string CustomerId, string Email) : IntegrationEvent(OccurredOn);
   ```
 
 **In `ModuleName.Application`:**
 - **`DomainToIntegrationEventHandlers.cs`** - Single file containing all domain-to-integration event conversion handlers
   ```csharp
-  // Users.Application/DomainToIntegrationEventHandlers.cs
-  namespace Users.Application;
-  
+  // Customers.Application/DomainToIntegrationEventHandlers.cs
+  namespace Customers.Application;
+
   public class DomainToIntegrationEventHandlers
   {
-      public static async Task Handle(UserDeletedEvent domainEvent, IMessageBus bus)
+      public static async Task Handle(CustomerDeletedEvent domainEvent, IMessageBus bus)
       {
-          UserDeletedIntegrationEvent integrationEvent = new(domainEvent.OccurredOn, domainEvent.UserId.ToString());
+          CustomerDeletedIntegrationEvent integrationEvent = new(domainEvent.OccurredOn, domainEvent.CustomerId.ToString());
           await bus.PublishAsync(integrationEvent);
       }
-      
-      public static async Task Handle(UserCreatedEvent domainEvent, IMessageBus bus)
+
+      public static async Task Handle(CustomerCreatedEvent domainEvent, IMessageBus bus)
       {
-          UserCreatedIntegrationEvent integrationEvent = new(domainEvent.OccurredOn, domainEvent.UserId.ToString(), domainEvent.Email.Value);
+          CustomerCreatedIntegrationEvent integrationEvent = new(domainEvent.OccurredOn, domainEvent.CustomerId.ToString(), domainEvent.Email.Value);
           await bus.PublishAsync(integrationEvent);
       }
   }

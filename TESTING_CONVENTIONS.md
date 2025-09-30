@@ -115,7 +115,7 @@ When system test files become large (1000+ lines), split them by endpoint/functi
 ### File Structure Pattern
 ```text
 tests/SystemTests/
-└── {ModuleName}/                           # Module folder (e.g., Users, Projects)
+└── {ModuleName}/                           # Module folder (e.g., Customers, Orders)
     ├── {ModuleName}TestHelper.cs          # Shared helper methods for the module
     ├── {ModuleName}Controller{Verb}Tests.cs    # Split by HTTP verb
     ├── {ModuleName}Controller{Endpoint}Tests.cs # Or split by specific endpoint
@@ -125,28 +125,28 @@ tests/SystemTests/
 ### Examples of File Splitting
 ```text
 tests/SystemTests/
-└── Users/
-    ├── UsersTestHelper.cs                 # Helper uses plural module name
-    ├── UserControllerPostTests.cs         # Controller uses singular class name
-    ├── UserControllerGetUserTests.cs      # Controller uses singular class name
-    ├── UserControllerGetUsersTests.cs     # Controller uses singular class name
-    └── UserControllerDeleteTests.cs       # Controller uses singular class name
+└── Customers/
+    ├── CustomersTestHelper.cs                 # Helper uses plural module name
+    ├── CustomerControllerPostTests.cs         # Controller uses singular class name
+    ├── CustomerControllerGetCustomerTests.cs  # Controller uses singular class name
+    ├── CustomerControllerGetCustomersTests.cs # Controller uses singular class name
+    └── CustomerControllerDeleteTests.cs       # Controller uses singular class name
 ```
 
 ### Splitting Guidelines
 
 #### ✅ How to Split
 1. **By HTTP verb**: `PostTests`, `GetTests`, `PutTests`, `DeleteTests`
-2. **By endpoint specificity**: `GetUserTests` (single), `GetUsersTests` (list)
+2. **By endpoint specificity**: `GetCustomerTests` (single), `GetCustomersTests` (list)
 
 #### ✅ Split Test File Requirements
-- **Namespace**: Use `SystemTests.{ModuleName}` (e.g., `SystemTests.Users`)
+- **Namespace**: Use `SystemTests.{ModuleName}` (e.g., `SystemTests.Customers`)
 - **Base class**: Inherit from `BaseSystemTest` and implement `IAsyncLifetime`
 - **Shared helpers**: Use module-specific helper class for common operations
 
 #### ✅ Helper Class Guidelines
 - **Static class**: No state, only utility methods
-- **Module-specific**: One helper per module (UserTestHelper, ProjectTestHelper, etc.)
+- **Module-specific**: One helper per module (CustomerTestHelper, OrderTestHelper, etc.)
 - **Location**: Place in module folder alongside test files
 - **Naming**: `{ModuleName_Singular}TestHelper.cs`
 - **Purpose**: Common operations like creating test data via APIs
@@ -213,13 +213,13 @@ Test Object Builders are the **standard approach** for ALL test data creation, n
 
 ```csharp
 // ✅ Simple with defaults
-var jobPosting = new JobPostingBuilder().Build();
+var order = new OrderBuilder().Build();
 
 // ✅ Customized with fluent API
-var jobPosting = new JobPostingBuilder()
-    .WithListingItem(new JobListingItemBuilder()
-        .WithTitle("Senior Software Engineer")
-        .WithJobPostingSite("LinkedIn")
+var order = new OrderBuilder()
+    .WithProduct(new ProductBuilder()
+        .WithName("Laptop Computer")
+        .WithCategory("Electronics")
         .Build())
     .Build();
 ```
@@ -227,10 +227,10 @@ var jobPosting = new JobPostingBuilder()
 ### ❌ Do not use static methods that could be replaced with Builder usage
 ```csharp
 // ❌ Don't do this
-var user = CreateValidUser("John", "Doe");
+var customer = CreateValidCustomer("John", "Doe");
 
 // ✅ Do this instead
-var user = new UserBuilder().WithFirstName("John").WithLastName("Doe").Build();
+var customer = new CustomerBuilder().WithFirstName("John").WithLastName("Doe").Build();
 ```
 
 ### 🎯 Key Principle: "Assert Only What You Arrange"
@@ -238,10 +238,10 @@ Only specify properties that are relevant to your specific test:
 
 ```csharp
 // ✅ Only specify what you're testing
-var user = new UserBuilder().WithFirstName("John").Build();
+var customer = new CustomerBuilder().WithFirstName("John").Build();
 
 // ❌ Don't specify irrelevant properties
-var user = new UserBuilder()
+var customer = new CustomerBuilder()
     .WithFirstName("John")
     .WithLastName("irrelevant")  // Not testing this
     .WithAge(25)                 // Not testing this
@@ -260,26 +260,26 @@ var user = new UserBuilder()
 public void ChangeEmail_WithValidNewEmail_UpdatesEmailSuccessfully()
 {
     // Arrange
-    User user = new UserBuilder().Build();
+    Customer customer = new CustomerBuilder().Build();
 
     // Act
-    Result result = user.ChangeEmail("newemail@example.com");
+    Result result = customer.ChangeEmail("newemail@example.com");
 
     // Assert
     Assert.True(result.IsSuccess);
-    Assert.Equal("newemail@example.com", user.Email.Value.Address);
+    Assert.Equal("newemail@example.com", customer.Email.Value.Address);
 }
 
 // ✅ Multiple assertions with literals
-public void CreateUser_WithValidData_SetsAllPropertiesCorrectly()
+public void CreateCustomer_WithValidData_SetsAllPropertiesCorrectly()
 {
     // Arrange & Act
-    var user = new User(new UserId(Guid.NewGuid()), "john.doe@example.com", "John Doe");
+    var customer = new Customer(new CustomerId(Guid.NewGuid()), "john.doe@example.com", "John Doe");
 
     // Assert
-    Assert.Equal("john.doe@example.com", user.Email.Value);
-    Assert.Equal("John Doe", user.Name.Value);
-    Assert.Equal(UserStatus.Active, user.Status);
+    Assert.Equal("john.doe@example.com", customer.Email.Value);
+    Assert.Equal("John Doe", customer.Name.Value);
+    Assert.Equal(CustomerStatus.Active, customer.Status);
 }
 ```
 
@@ -289,15 +289,15 @@ public void CreateUser_WithValidData_SetsAllPropertiesCorrectly()
 public void ChangeEmail_WithValidNewEmail_UpdatesEmailSuccessfully()
 {
     // Arrange
-    User user = new UserBuilder().Build();
+    Customer customer = new CustomerBuilder().Build();
     string newEmail = "newemail@example.com";  // Unnecessary variable
 
     // Act
-    Result result = user.ChangeEmail(newEmail);
+    Result result = customer.ChangeEmail(newEmail);
 
     // Assert
     Assert.True(result.IsSuccess);
-    Assert.Equal(newEmail, user.Email.Value.Address);  // Now reader must track variable
+    Assert.Equal(newEmail, customer.Email.Value.Address);  // Now reader must track variable
 }
 ```
 
@@ -417,10 +417,10 @@ When calling methods that return values you don't need in tests, use the discard
 
 ```csharp
 // ✅ Use discard pattern for unused return values
-_ = await ToDoListsTestHelper.CreateToDoListAsync(HttpClient, userId, "Shopping List");
+_ = await OrdersTestHelper.CreateOrderAsync(HttpClient, customerId, "Laptop Order");
 
 // ❌ Don't create unused variables
-CreateToDoListResult unusedResult = await ToDoListsTestHelper.CreateToDoListAsync(HttpClient, userId, "Shopping List");
+CreateOrderResult unusedResult = await OrdersTestHelper.CreateOrderAsync(HttpClient, customerId, "Laptop Order");
 ```
 
 **When to use discards**:
@@ -483,15 +483,15 @@ Use `[Theory]` tests for:
 [InlineData("@example.com")]
 [InlineData("test@@example.com")]
 [InlineData(".test@example.com")]
-public async Task PostUsers_WithInvalidEmail_ReturnsBadRequest(string invalidEmail)
+public async Task PostCustomers_WithInvalidEmail_ReturnsBadRequest(string invalidEmail)
 {
     // Arrange
-    AddUserCommand command = new AddUserCommandBuilder()
+    AddCustomerCommand command = new AddCustomerCommandBuilder()
         .WithEmail(invalidEmail)
         .Build();
 
     // Act
-    HttpResponseMessage response = await HttpClient.PostAsync("/api/v1/users", ToJsonContent(command));
+    HttpResponseMessage response = await HttpClient.PostAsync("/api/v1/customers", ToJsonContent(command));
 
     // Assert
     Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -512,15 +512,15 @@ public async Task PostUsers_WithInvalidEmail_ReturnsBadRequest(string invalidEma
 [InlineData("username_")]  
 [InlineData("-username")]
 [InlineData("username-")]
-public async Task PostUsers_WithInvalidUserName_ReturnsBadRequest(string invalidUserName)
+public async Task PostCustomers_WithInvalidUserName_ReturnsBadRequest(string invalidUserName)
 {
     // Arrange
-    AddUserCommand command = new AddUserCommandBuilder()
+    AddCustomerCommand command = new AddCustomerCommandBuilder()
         .WithUserName(invalidUserName)
         .Build();
 
     // Act
-    HttpResponseMessage response = await HttpClient.PostAsync("/api/v1/users", ToJsonContent(command));
+    HttpResponseMessage response = await HttpClient.PostAsync("/api/v1/customers", ToJsonContent(command));
 
     // Assert
     Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -539,13 +539,13 @@ public async Task PostUsers_WithInvalidUserName_ReturnsBadRequest(string invalid
 [InlineData("""{}""")]                                                       // Empty object
 [InlineData("""{email: "test@example.com", userName: "testuser"}""")]       // Unquoted properties
 [InlineData("""{"email": "test@example.com", "userName": "testuser",}""")]  // Trailing comma
-public async Task PostUsers_WithInvalidJsonData_ReturnsBadRequest(string jsonData)
+public async Task PostCustomers_WithInvalidJsonData_ReturnsBadRequest(string jsonData)
 {
     // Arrange
     var content = new StringContent(jsonData, Encoding.UTF8, "application/json");
 
     // Act
-    HttpResponseMessage response = await HttpClient.PostAsync("/api/v1/users", content);
+    HttpResponseMessage response = await HttpClient.PostAsync("/api/v1/customers", content);
 
     // Assert
     Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
@@ -557,13 +557,13 @@ public async Task PostUsers_WithInvalidJsonData_ReturnsBadRequest(string jsonDat
 ```csharp
 // ❌ Don't create separate [Fact] methods for each validation case
 [Fact]
-public async Task PostUsers_WithEmptyEmail_ReturnsBadRequest() { /* ... */ }
+public async Task PostCustomers_WithEmptyEmail_ReturnsBadRequest() { /* ... */ }
 
 [Fact]
-public async Task PostUsers_WithInvalidEmailFormat_ReturnsBadRequest() { /* ... */ }
+public async Task PostCustomers_WithInvalidEmailFormat_ReturnsBadRequest() { /* ... */ }
 
 [Fact]
-public async Task PostUsers_WithEmailMissingAtSymbol_ReturnsBadRequest() { /* ... */ }
+public async Task PostCustomers_WithEmailMissingAtSymbol_ReturnsBadRequest() { /* ... */ }
 
 // ... 10 more similar methods
 
@@ -593,32 +593,32 @@ Test **boundary values** that determine success/failure transitions, plus **spec
 ### ✅ Boundary Testing - Username Length (min 3 characters)
 ```csharp
 // ✅ Test boundary values
-CreateUser_WithUsernameTwoCharacters_ReturnsValidationError()    // Just below boundary
-CreateUser_WithUsernameThreeCharacters_CreatesUserSuccessfully() // At boundary
+CreateCustomer_WithUsernameTwoCharacters_ReturnsValidationError()    // Just below boundary
+CreateCustomer_WithUsernameThreeCharacters_CreatesCustomerSuccessfully() // At boundary
 
 // ✅ Test special cases
-CreateUser_WithEmptyUsername_ReturnsValidationError()            // Empty string (different validation)
-CreateUser_WithNullUsername_ReturnsValidationError()             // Null (different validation)
+CreateCustomer_WithEmptyUsername_ReturnsValidationError()            // Empty string (different validation)
+CreateCustomer_WithNullUsername_ReturnsValidationError()             // Null (different validation)
 
 // ❌ Redundant - same validation category as "2 characters"
-CreateUser_WithUsernameOneCharacter_ReturnsValidationError()
+CreateCustomer_WithUsernameOneCharacter_ReturnsValidationError()
 ```
 
 ### ✅ Boundary Testing - Age Range (18-65)
 ```csharp
 // ✅ Test boundaries
-CreateUser_WithAge17_ReturnsValidationError()        // Just below minimum
-CreateUser_WithAge18_CreatesUserSuccessfully()       // At minimum boundary  
-CreateUser_WithAge65_CreatesUserSuccessfully()       // At maximum boundary
-CreateUser_WithAge66_ReturnsValidationError()        // Just above maximum
+CreateCustomer_WithAge17_ReturnsValidationError()        // Just below minimum
+CreateCustomer_WithAge18_CreatesCustomerSuccessfully()   // At minimum boundary
+CreateCustomer_WithAge65_CreatesCustomerSuccessfully()   // At maximum boundary
+CreateCustomer_WithAge66_ReturnsValidationError()        // Just above maximum
 
 // ✅ Test special/unexpected cases
-CreateUser_WithAge0_ReturnsValidationError()         // Zero (may have different validation)
-CreateUser_WithAgeNegative1_ReturnsValidationError() // Negative (may have different validation)
+CreateCustomer_WithAge0_ReturnsValidationError()         // Zero (may have different validation)
+CreateCustomer_WithAgeNegative1_ReturnsValidationError() // Negative (may have different validation)
 
 // ❌ Redundant - same validation category
-CreateUser_WithAge16_ReturnsValidationError()        // Same as age 17 test
-CreateUser_WithAge25_CreatesUserSuccessfully()       // Same as age 18 test
+CreateCustomer_WithAge16_ReturnsValidationError()        // Same as age 17 test
+CreateCustomer_WithAge25_CreatesCustomerSuccessfully()   // Same as age 18 test
 ```
 
 ### ✅ Boundary Testing - Collection Size (max 10 items)
@@ -719,10 +719,10 @@ Testing through REST API endpoints?
 
 ```
 System Test: {EndpointAndVerb}_{Scenario}_{ExpectedOutcome}
-Example: PostUsers_WithInvalidEmail_ReturnsBadRequest
+Example: PostCustomers_WithInvalidEmail_ReturnsBadRequest
 
-Unit Test: {MethodToTest}_{Scenario}_{ExpectedOutcome}  
-Example: CalculateDiscount_PremiumUser_ReturnsDiscountedPrice
+Unit Test: {MethodToTest}_{Scenario}_{ExpectedOutcome}
+Example: CalculateDiscount_PremiumCustomer_ReturnsDiscountedPrice
 ```
 
 ## "Should I use [Fact] or [Theory] for my test?"

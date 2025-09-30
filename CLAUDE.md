@@ -9,18 +9,21 @@ The windows commands will not work (if you must use windows-based commands, prep
 
 ## Project Overview
 
-**MoToDo** is a .NET 9.0 backend service for task management, built as a **Modular Monolith** using Domain-Driven Design, Clean Architecture, and CQRS patterns. It serves as a comprehensive task management system.
+This is a **.NET 9.0 Modular Monolith** template built using Domain-Driven Design, Clean Architecture, and CQRS patterns. It provides a comprehensive foundation for building scalable, maintainable backend services with clear module boundaries and architectural compliance.
 
 ## Documentation Structure
 
-This project maintains detailed documentation across multiple files. Read the appropriate file based on your current task:
+This project maintains comprehensive documentation designed for both human developers and AI agents. Read the appropriate file based on your current task:
 
+### Core Architecture Documentation
 - **[README.md](./README.md)** - Start here for project overview, business context, and typical workflows
 - **[ARCHITECTURE.md](./ARCHITECTURE.md)** - Deep dive into modular monolith structure, Clean Architecture layers, CQRS implementation, and inter-module communication patterns
 - **[CODING_CONVENTIONS.md](./CODING_CONVENTIONS.md)** - DDD implementations, error handling, data mapping, naming conventions, and inheritance rules
 - **[REST_CONVENTIONS.md](./REST_CONVENTIONS.md)** - API design standards, versioning, URI conventions, JSON formatting, filtering, sorting, and pagination
 - **[TESTING_CONVENTIONS.md](./TESTING_CONVENTIONS.md)** - Testing strategy (test diamond), project organization, system vs unit test guidelines, and Test Object Builder patterns
-- **[src/{ModuleName}/DOMAIN.md](./src/Users/DOMAIN.md)** - Domain model design for specific modules including aggregates, entities, value objects, and domain events
+
+### Module-Specific Documentation
+- **[src/{ModuleName}/DOMAIN.md](./src/{ModuleName}/DOMAIN.md)** - Domain model design for specific modules including aggregates, entities, value objects, and domain events
 
 ## Development Commands
 
@@ -57,8 +60,8 @@ docker-compose down
 # View database logs
 docker-compose logs postgres
 
-# Connect to database
-docker exec -it motodo-postgres psql -U postgres -d motodo
+# Connect to database (adjust container name and database name as needed)
+docker exec -it <container-name> psql -U postgres -d <database-name>
 ```
 
 ## Architecture Summary

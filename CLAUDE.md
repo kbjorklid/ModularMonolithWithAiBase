@@ -25,6 +25,20 @@ This project maintains comprehensive documentation designed for both human devel
 ### Module-Specific Documentation
 - **[src/{ModuleName}/DOMAIN.md](./src/{ModuleName}/DOMAIN.md)** - Domain model design for specific modules including aggregates, entities, value objects, and domain events
 
+### Implementation Patterns (for AI Agents)
+- **[aidocs/implementation-patterns/INDEX.md](./aidocs/implementation-patterns/INDEX.md)** - **START HERE** for examples of how to solve common implementation  
+    level problems. The INDEX.md describes focused pattern files organized by architectural layer. Read this file if you think
+    you need to access the examples. If you do not find the pattern for something in existing code, do use
+    this library of examples. Examples include (but is not limited to):
+  - Application startup and composition root (Program.cs, module registration)
+  - System testing infrastructure (Testcontainers, WebApplicationFactory)
+  - Domain layer patterns (aggregates, value objects, strongly-typed IDs)
+  - Application layer patterns (command/query handlers, integration events)
+  - Infrastructure layer patterns (DbContext, repositories, EF Core configurations)
+  - API layer patterns (controllers, error handling)
+  - Contract layer patterns (commands, queries, integration events)
+  - Testing patterns (test object builders, system tests)
+
 ## Development Commands
 
 ### Building and Testing

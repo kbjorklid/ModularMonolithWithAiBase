@@ -59,49 +59,117 @@ foreach ($dir in $directories) {
 # Create BuildingBlocks projects
 Write-Host "Creating BuildingBlocks projects..." -ForegroundColor Yellow
 
+# Track which projects were created (for cleanup later)
+$createdProjects = @()
+
 # Base.Domain
 $baseDomainPath = "src/BuildingBlocks/Base.Domain"
-dotnet new classlib -n "Base.Domain" -o $baseDomainPath -f $DotNetVersion
-if ($LASTEXITCODE -eq 0) {
-    dotnet sln add "$baseDomainPath/Base.Domain.csproj"
-    Write-Host "  Created: Base.Domain" -ForegroundColor Gray
+$baseDomainProj = "$baseDomainPath/Base.Domain.csproj"
+if (Test-Path $baseDomainProj) {
+    Write-Host "  Found existing: Base.Domain" -ForegroundColor Cyan
+    dotnet sln add $baseDomainProj
 } else {
-    Write-Error "Failed to create Base.Domain project"
-    exit 1
+    dotnet new classlib -n "Base.Domain" -o $baseDomainPath -f $DotNetVersion
+    if ($LASTEXITCODE -eq 0) {
+        dotnet sln add $baseDomainProj
+        $createdProjects += "Base.Domain"
+        Write-Host "  Created: Base.Domain" -ForegroundColor Gray
+    } else {
+        Write-Error "Failed to create Base.Domain project"
+        exit 1
+    }
 }
 
 # Base.Application
 $baseApplicationPath = "src/BuildingBlocks/Base.Application"
-dotnet new classlib -n "Base.Application" -o $baseApplicationPath -f $DotNetVersion
-if ($LASTEXITCODE -eq 0) {
-    dotnet sln add "$baseApplicationPath/Base.Application.csproj"
-    Write-Host "  Created: Base.Application" -ForegroundColor Gray
+$baseApplicationProj = "$baseApplicationPath/Base.Application.csproj"
+if (Test-Path $baseApplicationProj) {
+    Write-Host "  Found existing: Base.Application" -ForegroundColor Cyan
+    dotnet sln add $baseApplicationProj
 } else {
-    Write-Error "Failed to create Base.Application project"
-    exit 1
+    dotnet new classlib -n "Base.Application" -o $baseApplicationPath -f $DotNetVersion
+    if ($LASTEXITCODE -eq 0) {
+        dotnet sln add $baseApplicationProj
+        $createdProjects += "Base.Application"
+        Write-Host "  Created: Base.Application" -ForegroundColor Gray
+    } else {
+        Write-Error "Failed to create Base.Application project"
+        exit 1
+    }
 }
 
 # Base.Infrastructure
 $baseInfrastructurePath = "src/BuildingBlocks/Base.Infrastructure"
-dotnet new classlib -n "Base.Infrastructure" -o $baseInfrastructurePath -f $DotNetVersion
-if ($LASTEXITCODE -eq 0) {
-    dotnet sln add "$baseInfrastructurePath/Base.Infrastructure.csproj"
-    Write-Host "  Created: Base.Infrastructure" -ForegroundColor Gray
+$baseInfrastructureProj = "$baseInfrastructurePath/Base.Infrastructure.csproj"
+if (Test-Path $baseInfrastructureProj) {
+    Write-Host "  Found existing: Base.Infrastructure" -ForegroundColor Cyan
+    dotnet sln add $baseInfrastructureProj
 } else {
-    Write-Error "Failed to create Base.Infrastructure project"
-    exit 1
+    dotnet new classlib -n "Base.Infrastructure" -o $baseInfrastructurePath -f $DotNetVersion
+    if ($LASTEXITCODE -eq 0) {
+        dotnet sln add $baseInfrastructureProj
+        $createdProjects += "Base.Infrastructure"
+        Write-Host "  Created: Base.Infrastructure" -ForegroundColor Gray
+    } else {
+        Write-Error "Failed to create Base.Infrastructure project"
+        exit 1
+    }
+}
+
+# Base.Contracts
+$baseContractsPath = "src/BuildingBlocks/Base.Contracts"
+$baseContractsProj = "$baseContractsPath/Base.Contracts.csproj"
+if (Test-Path $baseContractsProj) {
+    Write-Host "  Found existing: Base.Contracts" -ForegroundColor Cyan
+    dotnet sln add $baseContractsProj
+} else {
+    dotnet new classlib -n "Base.Contracts" -o $baseContractsPath -f $DotNetVersion
+    if ($LASTEXITCODE -eq 0) {
+        dotnet sln add $baseContractsProj
+        $createdProjects += "Base.Contracts"
+        Write-Host "  Created: Base.Contracts" -ForegroundColor Gray
+    } else {
+        Write-Error "Failed to create Base.Contracts project"
+        exit 1
+    }
+}
+
+# Create AssemblyReference.cs files for BuildingBlocks projects (except Base.Domain)
+Write-Host "Creating AssemblyReference.cs files..." -ForegroundColor Yellow
+
+$assemblyReferenceProjects = @(
+    @{Name = "Base.Application"; Path = $baseApplicationPath; Namespace = "Base.Application"},
+    @{Name = "Base.Infrastructure"; Path = $baseInfrastructurePath; Namespace = "Base.Infrastructure"},
+    @{Name = "Base.Contracts"; Path = $baseContractsPath; Namespace = "Base.Contracts"}
+)
+
+foreach ($project in $assemblyReferenceProjects) {
+    $assemblyRefPath = "$($project.Path)/AssemblyReference.cs"
+    if (-not (Test-Path $assemblyRefPath)) {
+        $assemblyRefContent = "namespace $($project.Namespace);`n`ninternal class AssemblyReference`n{`n}`n"
+        Set-Content -Path $assemblyRefPath -Value $assemblyRefContent -NoNewline
+        Write-Host "  Created: AssemblyReference.cs in $($project.Name)" -ForegroundColor Gray
+    } else {
+        Write-Host "  Found existing: AssemblyReference.cs in $($project.Name)" -ForegroundColor Cyan
+    }
 }
 
 # Create ApiHost project
 Write-Host "Creating ApiHost project..." -ForegroundColor Yellow
 $apiHostPath = "src/ApiHost"
-dotnet new webapi -n "ApiHost" -o $apiHostPath -f $DotNetVersion
-if ($LASTEXITCODE -eq 0) {
-    dotnet sln add "$apiHostPath/ApiHost.csproj"
-    Write-Host "  Created: ApiHost" -ForegroundColor Gray
+$apiHostProj = "$apiHostPath/ApiHost.csproj"
+if (Test-Path $apiHostProj) {
+    Write-Host "  Found existing: ApiHost" -ForegroundColor Cyan
+    dotnet sln add $apiHostProj
 } else {
-    Write-Error "Failed to create ApiHost project"
-    exit 1
+    dotnet new webapi -n "ApiHost" -o $apiHostPath -f $DotNetVersion
+    if ($LASTEXITCODE -eq 0) {
+        dotnet sln add $apiHostProj
+        Write-Host "  Created: ApiHost" -ForegroundColor Gray
+    } else {
+        Write-Error "Failed to create ApiHost project"
+        exit 1
+    }
 }
 
 # Create test projects
@@ -109,50 +177,69 @@ Write-Host "Creating test projects..." -ForegroundColor Yellow
 
 # Base.Domain.Tests
 $baseDomainTestsPath = "tests/BuildingBlocks/Base.Domain.Tests"
-dotnet new xunit -n "Base.Domain.Tests" -o $baseDomainTestsPath -f $DotNetVersion
-if ($LASTEXITCODE -eq 0) {
-    dotnet sln add "$baseDomainTestsPath/Base.Domain.Tests.csproj"
-    # Add NSubstitute package
-    dotnet add "$baseDomainTestsPath/Base.Domain.Tests.csproj" package NSubstitute
-    Write-Host "  Created: Base.Domain.Tests" -ForegroundColor Gray
+$baseDomainTestsProj = "$baseDomainTestsPath/Base.Domain.Tests.csproj"
+if (Test-Path $baseDomainTestsProj) {
+    Write-Host "  Found existing: Base.Domain.Tests" -ForegroundColor Cyan
+    dotnet sln add $baseDomainTestsProj
 } else {
-    Write-Error "Failed to create Base.Domain.Tests project"
-    exit 1
+    dotnet new xunit -n "Base.Domain.Tests" -o $baseDomainTestsPath -f $DotNetVersion
+    if ($LASTEXITCODE -eq 0) {
+        dotnet sln add $baseDomainTestsProj
+        # Add NSubstitute package
+        dotnet add $baseDomainTestsProj package NSubstitute
+        Write-Host "  Created: Base.Domain.Tests" -ForegroundColor Gray
+    } else {
+        Write-Error "Failed to create Base.Domain.Tests project"
+        exit 1
+    }
 }
 
 # Base.Application.Tests
 $baseApplicationTestsPath = "tests/BuildingBlocks/Base.Application.Tests"
-dotnet new xunit -n "Base.Application.Tests" -o $baseApplicationTestsPath -f $DotNetVersion
-if ($LASTEXITCODE -eq 0) {
-    dotnet sln add "$baseApplicationTestsPath/Base.Application.Tests.csproj"
-    # Add NSubstitute package
-    dotnet add "$baseApplicationTestsPath/Base.Application.Tests.csproj" package NSubstitute
-    Write-Host "  Created: Base.Application.Tests" -ForegroundColor Gray
+$baseApplicationTestsProj = "$baseApplicationTestsPath/Base.Application.Tests.csproj"
+if (Test-Path $baseApplicationTestsProj) {
+    Write-Host "  Found existing: Base.Application.Tests" -ForegroundColor Cyan
+    dotnet sln add $baseApplicationTestsProj
 } else {
-    Write-Error "Failed to create Base.Application.Tests project"
-    exit 1
+    dotnet new xunit -n "Base.Application.Tests" -o $baseApplicationTestsPath -f $DotNetVersion
+    if ($LASTEXITCODE -eq 0) {
+        dotnet sln add $baseApplicationTestsProj
+        # Add NSubstitute package
+        dotnet add $baseApplicationTestsProj package NSubstitute
+        Write-Host "  Created: Base.Application.Tests" -ForegroundColor Gray
+    } else {
+        Write-Error "Failed to create Base.Application.Tests project"
+        exit 1
+    }
 }
 
 # SystemTests
 $systemTestsPath = "tests/SystemTests"
-dotnet new xunit -n "SystemTests" -o $systemTestsPath -f $DotNetVersion
-if ($LASTEXITCODE -eq 0) {
-    dotnet sln add "$systemTestsPath/SystemTests.csproj"
-    # Add NSubstitute and Microsoft.AspNetCore.Mvc.Testing packages
-    dotnet add "$systemTestsPath/SystemTests.csproj" package NSubstitute
-    dotnet add "$systemTestsPath/SystemTests.csproj" package Microsoft.AspNetCore.Mvc.Testing
-    Write-Host "  Created: SystemTests" -ForegroundColor Gray
+$systemTestsProj = "$systemTestsPath/SystemTests.csproj"
+if (Test-Path $systemTestsProj) {
+    Write-Host "  Found existing: SystemTests" -ForegroundColor Cyan
+    dotnet sln add $systemTestsProj
 } else {
-    Write-Error "Failed to create SystemTests project"
-    exit 1
+    dotnet new xunit -n "SystemTests" -o $systemTestsPath -f $DotNetVersion
+    if ($LASTEXITCODE -eq 0) {
+        dotnet sln add $systemTestsProj
+        # Add NSubstitute and Microsoft.AspNetCore.Mvc.Testing packages
+        dotnet add $systemTestsProj package NSubstitute
+        dotnet add $systemTestsProj package Microsoft.AspNetCore.Mvc.Testing
+        Write-Host "  Created: SystemTests" -ForegroundColor Gray
+    } else {
+        Write-Error "Failed to create SystemTests project"
+        exit 1
+    }
 }
 
 # Add project references according to architecture
 Write-Host "Setting up project references..." -ForegroundColor Yellow
 
-# BuildingBlocks dependencies: Base.Application -> Base.Domain
+# BuildingBlocks dependencies: Base.Application -> Base.Domain, Base.Contracts
 dotnet add "$baseApplicationPath/Base.Application.csproj" reference "$baseDomainPath/Base.Domain.csproj"
-Write-Host "  Base.Application -> Base.Domain" -ForegroundColor Gray
+dotnet add "$baseApplicationPath/Base.Application.csproj" reference "$baseContractsPath/Base.Contracts.csproj"
+Write-Host "  Base.Application -> Base.Domain, Base.Contracts" -ForegroundColor Gray
 
 # BuildingBlocks dependencies: Base.Infrastructure -> Base.Application
 dotnet add "$baseInfrastructurePath/Base.Infrastructure.csproj" reference "$baseApplicationPath/Base.Application.csproj"
@@ -161,7 +248,8 @@ Write-Host "  Base.Infrastructure -> Base.Application" -ForegroundColor Gray
 # ApiHost dependencies
 dotnet add "$apiHostPath/ApiHost.csproj" reference "$baseApplicationPath/Base.Application.csproj"
 dotnet add "$apiHostPath/ApiHost.csproj" reference "$baseInfrastructurePath/Base.Infrastructure.csproj"
-Write-Host "  ApiHost -> Base.Application, Base.Infrastructure" -ForegroundColor Gray
+dotnet add "$apiHostPath/ApiHost.csproj" reference "$baseContractsPath/Base.Contracts.csproj"
+Write-Host "  ApiHost -> Base.Application, Base.Infrastructure, Base.Contracts" -ForegroundColor Gray
 
 # Test project dependencies
 dotnet add "$baseDomainTestsPath/Base.Domain.Tests.csproj" reference "$baseDomainPath/Base.Domain.csproj"
@@ -173,16 +261,18 @@ Write-Host "  Base.Application.Tests -> Base.Application" -ForegroundColor Gray
 dotnet add "$systemTestsPath/SystemTests.csproj" reference "$apiHostPath/ApiHost.csproj"
 Write-Host "  SystemTests -> ApiHost" -ForegroundColor Gray
 
-# Remove default Class1.cs files
+# Remove default Class1.cs files (only from newly created projects)
 Write-Host "Cleaning up default files..." -ForegroundColor Yellow
-$defaultFiles = @(
-    "$baseDomainPath/Class1.cs",
-    "$baseApplicationPath/Class1.cs", 
-    "$baseInfrastructurePath/Class1.cs"
-)
+$projectPathMap = @{
+    "Base.Domain" = "$baseDomainPath/Class1.cs"
+    "Base.Application" = "$baseApplicationPath/Class1.cs"
+    "Base.Infrastructure" = "$baseInfrastructurePath/Class1.cs"
+    "Base.Contracts" = "$baseContractsPath/Class1.cs"
+}
 
-foreach ($file in $defaultFiles) {
-    if (Test-Path $file) {
+foreach ($projectName in $createdProjects) {
+    $file = $projectPathMap[$projectName]
+    if ($file -and (Test-Path $file)) {
         Remove-Item $file -Force
         Write-Host "  Removed: $file" -ForegroundColor Gray
     }
@@ -209,6 +299,7 @@ Write-Host "|   +-- BuildingBlocks/" -ForegroundColor White
 Write-Host "|   |   +-- Base.Domain/" -ForegroundColor White
 Write-Host "|   |   +-- Base.Application/" -ForegroundColor White
 Write-Host "|   |   +-- Base.Infrastructure/" -ForegroundColor White
+Write-Host "|   |   +-- Base.Contracts/" -ForegroundColor White
 Write-Host "|   +-- ApiHost/" -ForegroundColor White
 Write-Host "+-- tests/" -ForegroundColor White
 Write-Host "    +-- BuildingBlocks/" -ForegroundColor White

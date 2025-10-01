@@ -11,5 +11,44 @@
         ]
       }
     ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(dotnet --version)",
+      "Bash(dotnet build:*)",
+      "Bash(dotnet test:*)",
+      "Bash(dir:*)",
+      "mcp__context7__resolve-library-id",
+      "mcp__context7__get-library-docs",
+      "Bash(dotnet add package:*)",
+      "Bash(dotnet add reference:*)",
+      "Bash(dotnet ef:*)",
+      "Bash(docker-compose:*)",
+      "Bash(dotnet run:*)",
+      "Bash(curl:*)",
+      "Bash(dotnet add:*)",
+      "Bash(dotnet new packagesprops)",
+      "Bash(findstr:*)",
+      "Bash(dotnet clean:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(dotnet script:*)",
+      "Bash(taskkill:*)",
+      "Bash(dotnet format:*)",
+      "Read",
+      "Bash(grep:*)",
+      "Bash(dotnet new:*)",
+      "Bash(dotnet sln add:*)",
+      "Grep",
+      "WebSearch",
+      "WebFetch(domain:wolverinefx.net)",
+      "Bash(git log:*)",
+      "Bash(find:*)",
+      "Bash(dotnet restore:*)",
+      "Bash(git checkout:*)",
+      "Bash(tree:*)"
+    ],
+    "deny": [],
+    "ask": []
   }
 }

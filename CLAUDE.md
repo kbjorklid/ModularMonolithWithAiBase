@@ -11,33 +11,21 @@ The windows commands will not work (if you must use windows-based commands, prep
 
 This is a **.NET 9.0 Modular Monolith** template built using Domain-Driven Design, Clean Architecture, and CQRS patterns. It provides a comprehensive foundation for building scalable, maintainable backend services with clear module boundaries and architectural compliance.
 
-## Documentation Structure
+## Further Reading
 
-This project maintains comprehensive documentation designed for both human developers and AI agents. Read the appropriate file based on your current task:
+Comprehensive documentation is available for specific tasks:
 
-### Core Architecture Documentation
-- **[README.md](./README.md)** - Start here for project overview, business context, and typical workflows
-- **[ARCHITECTURE.md](./ARCHITECTURE.md)** - Deep dive into modular monolith structure, Clean Architecture layers, CQRS implementation, and inter-module communication patterns
-- **[CODING_CONVENTIONS.md](./CODING_CONVENTIONS.md)** - DDD implementations, error handling, data mapping, naming conventions, and inheritance rules
-- **[REST_CONVENTIONS.md](./REST_CONVENTIONS.md)** - API design standards, versioning, URI conventions, JSON formatting, filtering, sorting, and pagination
-- **[TESTING_CONVENTIONS.md](./TESTING_CONVENTIONS.md)** - Testing strategy (test diamond), project organization, system vs unit test guidelines, and Test Object Builder patterns
+- **[aidocs/implementation-patterns/INDEX.md](./aidocs/implementation-patterns/INDEX.md)** - Read for concrete examples for how to implement various patterns.  
 
-### Module-Specific Documentation
-- **[src/{ModuleName}/DOMAIN.md](./src/{ModuleName}/DOMAIN.md)** - Domain model design for specific modules including aggregates, entities, value objects, and domain events
+- **[aidocs/ARCHITECTURE.md](./aidocs/ARCHITECTURE.md)** - Read when understanding module boundaries, layer dependencies, CQRS implementation, or inter-module communication
 
-### Implementation Patterns (for AI Agents)
-- **[aidocs/implementation-patterns/INDEX.md](./aidocs/implementation-patterns/INDEX.md)** - **START HERE** for examples of how to solve common implementation  
-    level problems. The INDEX.md describes focused pattern files organized by architectural layer. Read this file if you think
-    you need to access the examples. If you do not find the pattern for something in existing code, do use
-    this library of examples. Examples include (but is not limited to):
-  - Application startup and composition root (Program.cs, module registration)
-  - System testing infrastructure (Testcontainers, WebApplicationFactory)
-  - Domain layer patterns (aggregates, value objects, strongly-typed IDs)
-  - Application layer patterns (command/query handlers, integration events)
-  - Infrastructure layer patterns (DbContext, repositories, EF Core configurations)
-  - API layer patterns (controllers, error handling)
-  - Contract layer patterns (commands, queries, integration events)
-  - Testing patterns (test object builders, system tests)
+- **[aidocs/CODING_CONVENTIONS.md](./aidocs/CODING_CONVENTIONS.md)** - Read when implementing domain models, handling errors, mapping data between layers, or choosing naming conventions
+
+- **[aidocs/REST_CONVENTIONS.md](./aidocs/REST_CONVENTIONS.md)** - Read when designing API endpoints, implementing versioning, formatting responses, or adding filtering/sorting/pagination
+
+- **[aidocs/TESTING_CONVENTIONS.md](./aidocs/TESTING_CONVENTIONS.md)** - Read when writing tests, choosing between system vs unit tests, or creating test data builders
+
+- **[src/{ModuleName}/DOMAIN.md](./src/{ModuleName}/DOMAIN.md)** - Read when working within a specific module to understand its domain model, aggregates, and business rules
 
 ## Development Commands
 
@@ -57,9 +45,12 @@ dotnet test tests/BuildingBlocks/Base.Domain.Tests/Base.Domain.Tests.csproj
 dotnet run --project src/ApiHost/ApiHost.csproj
 ```
 
-### Module Management
+### Project and Module Management
 ```powershell
-# Create new module with complete structure
+# Bootstrap a new modular monolith project from this template
+.\Create-ModularMonolith.ps1
+
+# Add a new module to existing project with complete structure
 .\Add-Module.ps1 -ModuleName "ModuleName"
 ```
 
@@ -82,7 +73,7 @@ docker exec -it <container-name> psql -U postgres -d <database-name>
 
 **Modular Monolith** with each **Module** as a **Bounded Context** from DDD. **Clean Architecture** within modules with dependencies flowing inward: `Domain ← Application ← Infrastructure`. **CQRS** separates writes (Commands) from reads (Queries). Modules communicate only through `Contracts` projects via message bus.
 
-> **For detailed architecture information, see [ARCHITECTURE.md](./ARCHITECTURE.md)**
+> **For detailed architecture information, see [ARCHITECTURE.md](./aidocs/ARCHITECTURE.md)**
 
 ## Key Conventions Summary
 
@@ -90,11 +81,6 @@ docker exec -it <container-name> psql -U postgres -d <database-name>
 - **Testing**: Test Diamond strategy with XUnit, NSubstitute, and Test Object Builders
 - **Error Handling**: Result pattern, validation exceptions, manual mapping
 - **REST**: Versioned APIs, kebab-case URIs, camelCase JSON
-
-> **For complete conventions, see:**
-> - **[CODING_CONVENTIONS.md](./CODING_CONVENTIONS.md)** - DDD, naming, error handling, mapping
-> - **[TESTING_CONVENTIONS.md](./TESTING_CONVENTIONS.md)** - Test strategy, organization, practices
-> - **[REST_CONVENTIONS.md](./REST_CONVENTIONS.md)** - API design standards
 
 ## Quick Reference
 

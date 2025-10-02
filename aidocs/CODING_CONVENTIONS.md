@@ -73,7 +73,7 @@ This is for testability
 
 # Result pattern (instead of Exceptions)
 
-Use the Result pattern. The Result class(es) can be found here: `src/BuildingBlocks/Result.cs`.
+Use the Result pattern. The Result class(es) can be found here: `src/BuildingBlocks/Base.Domain/Result/Result.cs`.
 
 For the strings used as the `Code` argument of an `Error` instance, create constants to the class that
 creates the errors, example:

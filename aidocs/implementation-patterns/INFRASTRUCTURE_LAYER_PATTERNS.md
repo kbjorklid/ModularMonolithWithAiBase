@@ -21,8 +21,13 @@ This file contains patterns for implementing database access, EF Core configurat
 ```csharp
 using Base.Domain;
 using Microsoft.EntityFrameworkCore;
+using Orders.Application.Ports;
 using Orders.Domain;
 using Orders.Infrastructure.Configurations;
+using System.Collections.Generic;
+using System.Linq;
+using System.Threading;
+using System.Threading.Tasks;
 using Wolverine;
 
 namespace Orders.Infrastructure;
@@ -30,7 +35,7 @@ namespace Orders.Infrastructure;
 /// <summary>
 /// Database context for the Orders module, configured for PostgreSQL with the 'Orders' schema.
 /// </summary>
-public sealed class OrdersDbContext : DbContext
+public sealed class OrdersDbContext : DbContext, IOrdersQueryContext
 {
     private const int NoChanges = 0;
     private readonly IMessageBus? _messageBus;
@@ -43,40 +48,32 @@ public sealed class OrdersDbContext : DbContext
 
     public DbSet<Order> Orders => Set<Order>();
 
+    IQueryable<Order> IOrdersQueryContext.Orders => Orders.AsNoTracking();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
-
-        // Apply entity configurations
         modelBuilder.ApplyConfiguration(new OrderEntityConfiguration());
-
-        // Set default schema for this module
         modelBuilder.HasDefaultSchema("Orders");
     }
 
     public override async Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
     {
-        // 1. Collect unpublished domain events from aggregate roots BEFORE saving
         List<IDomainEvent> unpublishedDomainEvents = GetUnpublishedDomainEvents();
-
-        // 2. Save changes to database
         int changesSaved = await base.SaveChangesAsync(cancellationToken);
-
-        // 3. Publish domain events only if save was successful
         await PublishDomainEventsIfSuccessful(changesSaved, unpublishedDomainEvents);
-
         return changesSaved;
     }
-
+    
     private List<IDomainEvent> GetUnpublishedDomainEvents()
     {
         return ChangeTracker
-            .Entries<AggregateRoot<OrderId>>()  // Get all aggregate roots
+            .Entries<AggregateRoot<OrderId>>()
             .Where(entry => entry.Entity.GetDomainEvents().Count != 0)
             .SelectMany(entry => entry.Entity.GetDomainEvents())
             .ToList();
     }
-
+    
     private async Task PublishDomainEventsIfSuccessful(int changesSaved, List<IDomainEvent> domainEvents)
     {
         if (changesSaved == NoChanges || _messageBus is null)
@@ -93,7 +90,7 @@ public sealed class OrdersDbContext : DbContext
             await _messageBus!.PublishAsync(domainEvent);
         }
     }
-
+    
     private void ClearDomainEventsFromAggregateRoots()
     {
         IEnumerable<AggregateRoot<OrderId>> aggregateRoots = ChangeTracker
@@ -313,56 +310,6 @@ internal sealed class OrderRepository : IOrderRepository
             .FirstOrDefaultAsync(o => o.Id == id, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<Order>> GetByCustomerIdAsync(
-        CustomerId customerId,
-        CancellationToken cancellationToken = default)
-    {
-        List<Order> orders = await _context.Orders
-            .Include(o => o.Items)
-            .Where(o => o.CustomerId == customerId)
-            .OrderByDescending(o => o.CreatedAt)
-            .ToListAsync(cancellationToken);
-
-        return orders.AsReadOnly();
-    }
-
-    public async Task<PagedResult<Order>> FindOrdersAsync(
-        OrderQueryCriteria criteria,
-        CancellationToken cancellationToken = default)
-    {
-        IQueryable<Order> query = _context.Orders
-            .Include(o => o.Items);
-
-        // Apply filters
-        if (criteria.CustomerIdFilter.HasValue)
-            query = query.Where(o => o.CustomerId == criteria.CustomerIdFilter.Value);
-
-        if (criteria.StatusFilter.HasValue)
-            query = query.Where(o => o.Status == criteria.StatusFilter.Value);
-
-        // Apply sorting
-        query = criteria.SortBy switch
-        {
-            OrdersSortBy.CreatedAt => criteria.Ascending
-                ? query.OrderBy(o => o.CreatedAt)
-                : query.OrderByDescending(o => o.CreatedAt),
-            OrdersSortBy.Status => criteria.Ascending
-                ? query.OrderBy(o => o.Status)
-                : query.OrderByDescending(o => o.Status),
-            _ => query.OrderByDescending(o => o.CreatedAt)
-        };
-
-        // Get total count before pagination
-        int totalCount = await query.CountAsync(cancellationToken);
-
-        // Apply pagination
-        List<Order> items = await query
-            .Skip(criteria.PagingParameters.Skip)
-            .Take(criteria.PagingParameters.Limit)
-            .ToListAsync(cancellationToken);
-
-        return PagedResult<Order>.Create(items, totalCount, criteria.PagingParameters);
-    }
 
     public async Task AddAsync(Order order, CancellationToken cancellationToken = default)
     {
@@ -387,11 +334,6 @@ internal sealed class OrderRepository : IOrderRepository
     public async Task<bool> ExistsAsync(OrderId id, CancellationToken cancellationToken = default)
     {
         return await _context.Orders.AnyAsync(o => o.Id == id, cancellationToken);
-    }
-
-    public async Task SaveChangesAsync(CancellationToken cancellationToken = default)
-    {
-        await _context.SaveChangesAsync(cancellationToken);
     }
 }
 ```

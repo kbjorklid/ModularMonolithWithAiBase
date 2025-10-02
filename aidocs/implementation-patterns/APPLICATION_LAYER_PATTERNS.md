@@ -18,9 +18,10 @@ This file contains patterns for implementing command/query handlers and cross-mo
 
 ```csharp
 using Base.Domain.Result;
+using Customers.Contracts;
 using Orders.Contracts;
 using Orders.Domain;
-using Customers.Contracts;  // Cross-module reference
+using Orders.Infrastructure;
 using Wolverine;
 
 namespace Orders.Application.Commands;
@@ -33,6 +34,7 @@ public static class CreateOrderCommandHandler
     public static async Task<Result<CreateOrderResult>> Handle(
         CreateOrderCommand command,
         IOrderRepository orderRepository,
+        OrdersDbContext dbContext,
         TimeProvider timeProvider,
         IMessageBus messageBus,
         CancellationToken cancellationToken)
@@ -61,7 +63,8 @@ public static class CreateOrderCommandHandler
         Order order = orderResult.Value;
 
         await orderRepository.AddAsync(order, cancellationToken);
-        await orderRepository.SaveChangesAsync(cancellationToken);
+        
+        await dbContext.SaveChangesAsync(cancellationToken);
 
         return new CreateOrderResult
         {
@@ -86,6 +89,81 @@ public static class CreateOrderCommandHandler
 
 ---
 
+### Query Context Interface
+
+**Purpose:** To define a strict, read-only contract for query handlers, ensuring they only have access to querying capabilities and are decoupled from the write-side DbContext.
+
+**When to Use:** For every module that requires read operations. Each module should define its own query context interface in its Application layer, which query handlers will depend on instead of the full DbContext or a repository.
+
+**Example:**
+
+1. Interface Definition (Application Layer) - This interface defines the queryable properties. It lives in the Application layer, often in a Ports or Abstractions folder.
+
+```csharp
+// Location: {ModuleName}.Application/Ports/I{ModuleName}QueryContext.cs
+
+using {ModuleName}.Domain;
+using System.Linq;
+
+namespace {ModuleName}.Application.Ports;
+
+/// <summary>
+/// Defines a read-only data access contract for Order queries.
+/// </summary>
+public interface IOrdersQueryContext
+{
+    IQueryable<Order> Orders { get; }
+}
+```
+
+2. Interface Implementation (Infrastructure Layer) - The module's DbContext implements the interface. Using an explicit implementation with AsNoTracking() is the best practice for performance.
+
+```csharp
+// Location: {ModuleName}.Infrastructure/{ModuleName}DbContext.cs
+
+using Microsoft.EntityFrameworkCore;
+using {ModuleName}.Application.Ports; // Reference to the interface
+// ... other usings
+
+public sealed class OrdersDbContext : DbContext, IOrdersQueryContext
+{
+// ... existing DbContext properties and methods
+
+    // Explicitly implement the IQueryContext interface for read-only, non-tracked queries
+    IQueryable<Order> IOrdersQueryContext.Orders => Orders.AsNoTracking();
+
+    // ...
+}
+```
+
+3. Dependency Injection Registration (Infrastructure Layer) - The interface is registered against the DbContext implementation in the module's ServiceCollectionExtensions.
+
+```csharp
+// Location: {ModuleName}.Infrastructure/ServiceCollectionExtensions.cs
+
+public static class ServiceCollectionExtensions
+{
+public static IServiceCollection AddOrdersInfrastructureServices(
+this IServiceCollection services,
+string connectionString)
+{
+services.AddDbContext<OrdersDbContext>(options =>
+options.UseNpgsql(connectionString));
+
+        // ... other registrations
+
+        // Register a dedicated, read-only query context for the read-side
+        services.AddScoped<IOrdersQueryContext>(provider =>
+            provider.GetRequiredService<OrdersDbContext>());
+
+        return services;
+    }
+}
+```
+
+
+---
+
 ### Query Handler (Wolverine)
 
 **Purpose:** Handle queries that read data using CQRS pattern (bypass domain model for performance).
@@ -99,9 +177,11 @@ using Base.Application;
 using Base.Contracts;
 using Base.Domain;
 using Base.Domain.Result;
+using Microsoft.EntityFrameworkCore;
 using Orders.Application.Helpers;
 using Orders.Contracts;
 using Orders.Domain;
+using Orders.Infrastructure;
 
 namespace Orders.Application.Queries;
 
@@ -112,7 +192,7 @@ public static class GetOrdersQueryHandler
 {
     public static async Task<Result<GetOrdersResult>> Handle(
         GetOrdersQuery query,
-        IOrderRepository repository,
+        IOrdersQueryContext queryContext,
         CancellationToken cancellationToken)
     {
         Result<CustomerId> customerIdResult = CustomerId.FromString(query.CustomerId);
@@ -138,12 +218,36 @@ public static class GetOrdersQueryHandler
 
         if (criteriaResult.IsFailure)
             return criteriaResult.Error;
+            
+        // Build the query using IQueryable against the DbContext
+        IQueryable<Order> queryable = queryContext.Orders;
 
-        PagedResult<Order> pagedResult = await repository.FindOrdersAsync(
-            criteriaResult.Value,
-            cancellationToken);
+        // Apply filters
+        if (criteriaResult.Value.CustomerIdFilter.HasValue)
+            queryable = queryable.Where(o => o.CustomerId == criteriaResult.Value.CustomerIdFilter.Value);
 
-        var orderDtos = pagedResult.Data
+        if (criteriaResult.Value.StatusFilter.HasValue)
+            queryable = queryable.Where(o => o.Status == criteriaResult.Value.StatusFilter.Value);
+
+        // Apply sorting
+        queryable = criteriaResult.Value.SortBy switch
+        {
+            OrdersSortBy.CreatedAt => criteriaResult.Value.Ascending
+                ? queryable.OrderBy(o => o.CreatedAt)
+                : queryable.OrderByDescending(o => o.CreatedAt),
+            OrdersSortBy.Status => criteriaResult.Value.Ascending
+                ? queryable.OrderBy(o => o.Status)
+                : queryable.OrderByDescending(o => o.Status),
+            _ => queryable.OrderByDescending(o => o.CreatedAt)
+        };
+
+        // Get total count before pagination
+        int totalCount = await queryable.CountAsync(cancellationToken);
+
+        // Apply pagination and project directly to DTOs
+        var orderDtos = await queryable
+            .Skip(criteriaResult.Value.PagingParameters.Skip)
+            .Take(criteriaResult.Value.PagingParameters.Limit)
             .Select(o => new OrderSummaryDto(
                 o.Id.Value,
                 o.CustomerId.Value,
@@ -151,8 +255,9 @@ public static class GetOrdersQueryHandler
                 o.Items.Count,
                 o.CreatedAt,
                 o.UpdatedAt))
-            .ToList();
+            .ToListAsync(cancellationToken);
 
+        var pagedResult = PagedResult<OrderSummaryDto>.Create(orderDtos, totalCount, criteriaResult.Value.PagingParameters);
         PaginationInfo paginationInfo = PaginationHelpers.CreatePaginationInfo(pagedResult);
 
         return new GetOrdersResult(orderDtos.AsReadOnly(), paginationInfo);
@@ -276,21 +381,27 @@ public sealed record OrderCreatedIntegrationEvent(
 ```csharp
 using Base.Domain.Result;
 using Microsoft.Extensions.Logging;
+using Orders.Application.Ports; // For IOrdersQueryContext
 using Orders.Domain;
+using Orders.Infrastructure; // For OrdersDbContext
 using Customers.Contracts;
 
 namespace Orders.Application;
 
 /// <summary>
 /// Handles the CustomerDeletedIntegrationEvent to cascade deletion to orders.
+/// This handler follows the strict CQRS pattern by separating the read and write operations.
 /// </summary>
-public class CustomerDeletedIntegrationEventHandler
+public static class CustomerDeletedIntegrationEventHandler
 {
     public static async Task Handle(
         CustomerDeletedIntegrationEvent integrationEvent,
-        IOrderRepository orderRepository,
+        IOrdersQueryContext queryContext,       // Dependency for the "Read" phase
+        IOrderRepository orderRepository,        // Dependency for the "Write" phase
+        OrdersDbContext dbContext,               // Dependency for the Unit of Work
         TimeProvider timeProvider,
-        ILogger<CustomerDeletedIntegrationEventHandler> logger)
+        ILogger<CustomerDeletedIntegrationEventHandler> logger,
+        CancellationToken cancellationToken)
     {
         logger.LogInformation("Processing customer deletion for {CustomerId}",
             integrationEvent.CustomerId);
@@ -302,10 +413,14 @@ public class CustomerDeletedIntegrationEventHandler
             return;
         }
 
-        IReadOnlyList<Order> customerOrders = await orderRepository.GetByCustomerIdAsync(
-            customerIdResult.Value);
+        // 1. READ PHASE: Perform a lightweight query to get only the IDs of affected orders.
+        // This uses the read-side context and does not load full aggregates.
+        List<OrderId> orderIdsToDelete = await queryContext.Orders
+            .Where(o => o.CustomerId == customerIdResult.Value)
+            .Select(o => o.Id)
+            .ToListAsync(cancellationToken);
 
-        if (customerOrders.Count == 0)
+        if (orderIdsToDelete.Count == 0)
         {
             logger.LogInformation("No orders found for customer {CustomerId}",
                 integrationEvent.CustomerId);
@@ -314,18 +429,32 @@ public class CustomerDeletedIntegrationEventHandler
 
         DateTime deletedAt = timeProvider.GetUtcNow().UtcDateTime;
 
-        foreach (Order order in customerOrders)
+        // 2. WRITE PHASE: Loop through the IDs and process each aggregate individually.
+        foreach (OrderId orderId in orderIdsToDelete)
         {
+            // Load the full aggregate using the write-side repository.
+            Order? order = await orderRepository.GetByIdAsync(orderId, cancellationToken);
+
+            if (order is null)
+            {
+                // Order might have been deleted by another process; this is not an error.
+                logger.LogWarning("Order {OrderId} not found while processing customer deletion.", orderId);
+                continue;
+            }
+
+            // Execute domain logic. This ensures business rules are run and domain events are raised.
             order.MarkAsDeleted(deletedAt);
 
-            await orderRepository.DeleteAsync(order.Id);
+            // Tell the repository to delete the aggregate.
+            await orderRepository.DeleteAsync(order.Id, cancellationToken);
         }
 
-        // Save changes triggers domain event publishing
-        await orderRepository.SaveChangesAsync();
+        // 3. COMMIT: Save all changes in a single transaction.
+        // This call also triggers the publishing of any domain events raised by order.MarkAsDeleted().
+        await dbContext.SaveChangesAsync(cancellationToken);
 
         logger.LogInformation("Successfully deleted {Count} orders for customer {CustomerId}",
-            customerOrders.Count, integrationEvent.CustomerId);
+            orderIdsToDelete.Count, integrationEvent.CustomerId);
     }
 }
 ```

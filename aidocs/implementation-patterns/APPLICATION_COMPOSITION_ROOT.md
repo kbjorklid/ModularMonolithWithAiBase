@@ -110,9 +110,10 @@ public static class ServiceCollectionExtensions
         services.AddDbContext<OrdersDbContext>(options =>
             options.UseNpgsql(connectionString));
 
+        // Register repository for the write-side, depending on the full DbContext
         services.AddScoped<IOrderRepository, OrderRepository>();
 
-        // Register query context for CQRS read operations (if separate from repository)
+        // Register a dedicated, read-only query context for the read-side
         services.AddScoped<IOrdersQueryContext>(provider =>
             provider.GetRequiredService<OrdersDbContext>());
 

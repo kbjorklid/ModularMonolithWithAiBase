@@ -163,14 +163,16 @@ The project dependencies flow inwards, creating a directed acyclic graph.
     * Port interfaces to external systems.
     * `ServiceCollectionExtensions.cs` with `.AddModuleXApplicationServices()` method.
 * **Rules:**
-    * **Command Handlers (Writes):**
-        1.  Load the full Aggregate Root using a repository interface.
-        2.  Execute the business operation by calling a method on the Aggregate.
-        3.  Persist the Aggregate using the repository interface.
-    * **Query Handlers (Reads):**
-        1.  Bypass repositories and the domain model.
-        2.  Query the data source (`DbContext` or Dapper) directly.
-        3.  Project the results into a DTO (often defined in `ModuleX.Contracts`) and return it.
+  * **Command Handlers (Writes):**
+      1.  Depend on repository interfaces (e.g., `IOrderRepository`) and a Unit of Work (`DbContext`).
+      2.  Use the repository to load the full Aggregate Root.
+      3.  Execute business logic by calling methods on the Aggregate.
+      4.  Use the Unit of Work (`DbContext`) to save changes, which also triggers domain event publishing.
+  * **Query Handlers (Reads):**
+      1.  Depend on a read-only data context (e.g., `IQueryContext` or `DbContext`). **MUST NOT** depend on repositories.
+      2.  Query the data source directly, using `IQueryable` and projections (`.Select()`).
+      3.  Bypass the domain model entirely for performance.
+      4.  Map the results directly into DTOs and return them.
 
 ### 4. `ModuleX.Infrastructure`
 

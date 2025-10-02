@@ -1,4 +1,4 @@
-# Domain Layer Patterns
+# Domain Modeling Patterns
 
 This file contains patterns for implementing domain models using Domain-Driven Design (DDD) principles.
 
@@ -8,7 +8,7 @@ This file contains patterns for implementing domain models using Domain-Driven D
 
 ---
 
-### Strongly-Typed ID (Guid-based)
+## Strongly-Typed ID (Guid-based)
 
 **Purpose:** Wrap primitive Guid in a type-safe value object to prevent primitive obsession.
 
@@ -74,7 +74,7 @@ public readonly record struct OrderId(Guid Value)
 
 ---
 
-### Value Object with Validation
+## Value Object with Validation
 
 **Purpose:** Encapsulate domain concept with validation rules that cannot be violated.
 
@@ -145,7 +145,7 @@ public readonly record struct Email(string Value)
 
 ---
 
-### Aggregate Root
+## Aggregate Root
 
 **Purpose:** Root entity of an aggregate boundary that maintains consistency and publishes domain events.
 
@@ -278,7 +278,7 @@ public sealed class Order : AggregateRoot<OrderId>
 
 ---
 
-### Entity (Non-Aggregate Root)
+## Entity (Non-Aggregate Root)
 
 **Purpose:** Entity owned by an aggregate root that has identity but is not independently accessed.
 
@@ -333,182 +333,3 @@ public sealed class OrderItem : Entity<OrderItemId>
 - **Simple mutations**: Business logic lives in aggregate root
 
 ---
-
-### Domain Event
-
-**Purpose:** Represent something significant that happened in the domain.
-
-**When to Use:** When state changes in aggregates that other parts of the system care about.
-
-**Example:**
-
-```csharp
-using Base.Domain;
-
-namespace Orders.Domain;
-
-/// <summary>
-/// Domain event published when an order is confirmed.
-/// </summary>
-public sealed record OrderConfirmedEvent(
-    OrderId OrderId,
-    CustomerId CustomerId,
-    DateTime OccurredOn) : IDomainEvent;
-```
-
-**Key Points:**
-- **Immutable record**: Domain events are facts, can't change
-- **Implement IDomainEvent**: Required for Wolverine discovery
-- **Past tense naming**: "OrderConfirmed" not "OrderConfirming"
-- **DateTime OccurredOn**: When it happened
-- **Aggregate data**: Include IDs and relevant data
-
-**Common Mistakes:**
-- Using present tense (ConfirmingOrder)
-- Making events mutable
-- Including too much data (just IDs and key facts)
-
----
-
-### QueryCriteria with Fluent Builder
-
-**Purpose:** Encapsulate complex query parameters with validation in a type-safe, fluent API.
-
-**When to Use:** For repository queries with multiple optional parameters (filtering, sorting, paging).
-
-**Complete Example:**
-
-```csharp
-using Base.Domain;
-using Base.Domain.Result;
-
-namespace Orders.Domain;
-
-/// <summary>
-/// Represents query criteria for searching and filtering orders with validation.
-/// </summary>
-public readonly record struct OrderQueryCriteria
-{
-    public static class Codes
-    {
-        public const string InvalidCustomerId = "OrderQueryCriteria.InvalidCustomerId";
-    }
-
-    public PagingParameters PagingParameters { get; }
-    public CustomerId? CustomerIdFilter { get; }
-    public OrderStatus? StatusFilter { get; }
-    public OrdersSortBy SortBy { get; }
-    public bool Ascending { get; }
-
-    private OrderQueryCriteria(
-        PagingParameters pagingParameters,
-        CustomerId? customerIdFilter,
-        OrderStatus? statusFilter,
-        OrdersSortBy sortBy,
-        bool ascending)
-    {
-        PagingParameters = pagingParameters;
-        CustomerIdFilter = customerIdFilter;
-        StatusFilter = statusFilter;
-        SortBy = sortBy;
-        Ascending = ascending;
-    }
-
-    public static OrderQueryCriteriaBuilder Builder(PagingParameters pagingParameters)
-    {
-        return new OrderQueryCriteriaBuilder(pagingParameters);
-    }
-
-    /// <summary>
-    /// Fluent builder for OrderQueryCriteria with method chaining.
-    /// </summary>
-    public class OrderQueryCriteriaBuilder
-    {
-        private readonly PagingParameters _pagingParameters;
-        private CustomerId? _customerIdFilter;
-        private OrderStatus? _statusFilter;
-        private OrdersSortBy _sortBy = OrdersSortBy.CreatedAt;
-        private bool _ascending = false;
-
-        internal OrderQueryCriteriaBuilder(PagingParameters pagingParameters)
-        {
-            _pagingParameters = pagingParameters;
-        }
-
-        public OrderQueryCriteriaBuilder WithCustomerIdFilter(CustomerId customerId)
-        {
-            _customerIdFilter = customerId;
-            return this;
-        }
-
-        public OrderQueryCriteriaBuilder WithStatusFilter(OrderStatus status)
-        {
-            _statusFilter = status;
-            return this;
-        }
-
-        public OrderQueryCriteriaBuilder WithSortBy(OrdersSortBy sortBy, bool ascending = false)
-        {
-            _sortBy = sortBy;
-            _ascending = ascending;
-            return this;
-        }
-
-        public OrderQueryCriteriaBuilder Descending()
-        {
-            _ascending = false;
-            return this;
-        }
-
-        public OrderQueryCriteriaBuilder Ascending()
-        {
-            _ascending = true;
-            return this;
-        }
-
-        public Result<OrderQueryCriteria> Build()
-        {
-            return Create(_pagingParameters, _customerIdFilter, _statusFilter, _sortBy, _ascending);
-        }
-    }
-
-    private static Result<OrderQueryCriteria> Create(
-        PagingParameters pagingParameters,
-        CustomerId? customerIdFilter,
-        OrderStatus? statusFilter,
-        OrdersSortBy sortBy,
-        bool ascending)
-    {
-        // Validation logic here if needed
-        return new OrderQueryCriteria(pagingParameters, customerIdFilter, statusFilter, sortBy, ascending);
-    }
-}
-```
-
-**Usage:**
-
-```csharp
-Result<OrderQueryCriteria> criteriaResult = OrderQueryCriteria
-    .Builder(pagingParams)
-    .WithCustomerIdFilter(customerId)
-    .WithStatusFilter(OrderStatus.Confirmed)
-    .WithSortBy(OrdersSortBy.CreatedAt)
-    .Descending()
-    .Build();
-
-if (criteriaResult.IsSuccess)
-{
-    PagedResult<Order> orders = await repository.FindOrdersAsync(criteriaResult.Value);
-}
-```
-
-**Key Points:**
-- **readonly record struct**: Immutable, value semantics
-- **Private constructor**: Force use of builder
-- **Nested builder class**: Fluent API pattern
-- **Build() returns Result**: Validation at build time
-- **Optional parameters**: Use nullable types
-- **Default values**: Sensible defaults in builder
-
----
-
